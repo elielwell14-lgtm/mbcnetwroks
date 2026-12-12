@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MBC NETWORK - LIGHTSTREAM &amp; OBS BROWSER SOURCE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      border-radius: 0px !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: transparent !important;
+      color: #ffffff;
+      font-family: 'Archivo Black', Impact, 'Arial Black', sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #obs-wrapper {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #obs-canvas {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-color: transparent;
+      transform-origin: center center;
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       1. LIVE BROADCAST SCOREBUG
+    ====================================================================== */
+    #scorebug-container {
+      position: absolute;
+      left: 60px;
+      bottom: 96px;
+      height: 76px;
+      display: flex;
+      align-items: stretch;
+      border: 4px solid #ffffff;
+      background-color: #000000;
+      z-index: 20;
+    }
+
+    #scorebug-container.pos-top {
+      bottom: auto;
+      top: 48px;
+    }
+
+    .bug-network-badge {
+      background-color: #000000;
+      color: #ffffff;
+      font-size: 28px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-right: 4px solid #ffffff;
+      letter-spacing: -0.01em;
+    }
+
+    .bug-team-box {
+      position: relative;
+      width: 155px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 42px;
+      line-height: 1;
+      color: #ffffff;
+    }
+
+    .bug-possession-dot {
+      position: absolute;
+      left: 12px;
+      width: 12px;
+      height: 12px;
+      background-color: #ffffff;
+      display: none;
+    }
+
+    .bug-possession-dot.active {
+      display: block;
+    }
+
+    .bug-score-box {
+      width: 96px;
+      background-color: #000000;
+      color: #ffffff;
+      font-size: 44px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-left: 4px solid #ffffff;
+      border-right: 4px solid #ffffff;
+    }
+
+    .bug-info-box {
+      background-color: #000000;
+      color: #ffffff;
+      font-size: 30px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-left: 4px solid #ffffff;
+      white-space: nowrap;
+    }
+
+    .bug-down-box {
+      background-color: #ffffff;
+      color: #000000;
+      font-size: 30px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    /* =====================================================================
+       2. SCROLLING BROADCAST TICKER BAR
+    ====================================================================== */
+    #ticker-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 1920px;
+      height: 64px;
+      background-color: #000000;
+      border-top: 4px solid #ffffff;
+      display: flex;
+      align-items: stretch;
+      z-index: 20;
+    }
+
+    .ticker-brand {
+      background-color: #ffffff;
+      color: #000000;
+      font-size: 30px;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .ticker-track {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    @keyframes mbcTickerScroll {
+      0% { transform: translateX(100%); }
+      100% { transform: translateX(-100%); }
+    }
+
+    #ticker-text {
+      display: inline-block;
+      white-space: nowrap;
+      font-size: 30px;
+      color: #ffffff;
+      padding-left: 40px;
+      animation: mbcTickerScroll 26s linear infinite;
+    }
+
+    /* =====================================================================
+       2B. CENTER MATCHUP INTRO / SCORE CARD OVERLAY
+    ====================================================================== */
+    #matchup-card-overlay {
+      position: absolute;
+      left: 50%;
+      top: 44%;
+      transform: translate(-50%, -50%);
+      width: 960px;
+      background-color: #000000;
+      border: 6px solid #ffffff;
+      display: none;
+      flex-direction: column;
+      z-index: 25;
+    }
+
+    .mc-top-bar {
+      background-color: #ffffff;
+      color: #000000;
+      font-size: 30px;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mc-teams-row {
+      display: grid;
+      grid-template-columns: 1fr 140px 1fr;
+      align-items: stretch;
+      height: 170px;
+    }
+
+    .mc-team-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+    }
+
+    .mc-team-code {
+      font-size: 68px;
+      line-height: 1;
+    }
+
+    .mc-team-score {
+      font-size: 46px;
+      line-height: 1;
+    }
+
+    .mc-center-vs {
+      background-color: #000000;
+      color: #ffffff;
+      font-size: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-left: 4px solid #ffffff;
+      border-right: 4px solid #ffffff;
+    }
+
+    /* =====================================================================
+       2C. BREAKING NEWS / LOWER-THIRD OVERLAY
+    ====================================================================== */
+    #lower-third-overlay {
+      position: absolute;
+      left: 60px;
+      bottom: 196px;
+      width: 1120px;
+      background-color: #000000;
+      border: 4px solid #ffffff;
+      display: none;
+      flex-direction: column;
+      z-index: 24;
+    }
+
+    .lt-top-strip {
+      background-color: #ffffff;
+      color: #000000;
+      font-size: 24px;
+      padding: 6px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .lt-main-body {
+      padding: 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #lt-headline-display {
+      font-size: 42px;
+      line-height: 1.05;
+      color: #ffffff;
+    }
+
+    #lt-subtext-display {
+      font-size: 24px;
+      line-height: 1.1;
+      color: #ffffff;
+    }
+
+    /* =====================================================================
+       3. OPERATOR CONTROL PANEL (Toggleable so OBS / Lightstream shows pure overlay)
+    ====================================================================== */
+    #operator-dock {
+      position: absolute;
+      right: 40px;
+      top: 40px;
+      width: 620px;
+      background-color: #000000;
+      border: 4px solid #ffffff;
+      padding: 18px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 1000px;
+      overflow-y: auto;
+    }
+
+    .dock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 4px solid #ffffff;
+      padding-bottom: 10px;
+      font-size: 20px;
+    }
+
+    .dock-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .dock-row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .dock-row-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .dock-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 14px;
+    }
+
+    .dock-input, .dock-select {
+      background-color: #000000;
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      font-family: 'Archivo Black', Impact, sans-serif;
+      font-size: 17px;
+      padding: 7px 10px;
+      width: 100%;
+    }
+
+    .dock-btn {
+      background-color: #ffffff;
+      color: #000000;
+      border: none;
+      font-family: 'Archivo Black', Impact, sans-serif;
+      font-size: 14px;
+      padding: 9px 10px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .dock-btn.secondary {
+      background-color: #000000;
+      color: #ffffff;
+      border: 3px solid #ffffff;
+    }
+
+    .dock-btn.active-live {
+      background-color: #006778;
+      color: #ffffff;
+      border: 3px solid #ffffff;
+    }
+
+    .dock-btn:hover {
+      opacity: 0.85;
+    }
+
+    .copy-box {
+      border: 3px solid #ffffff;
+      padding: 10px;
+      background-color: #000000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .copy-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .copy-url-input {
+      flex: 1;
+      background-color: #111111;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 7px 8px;
+    }
+
+    #copy-toast {
+      background-color: #ffffff;
+      color: #000000;
+      font-size: 14px;
+      padding: 6px 10px;
+      text-align: center;
+      display: none;
+    }
+
+    #show-dock-btn {
+      position: absolute;
+      right: 24px;
+      top: 24px;
+      z-index: 60;
+      background-color: rgba(0, 0, 0, 0.85);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-family: 'Archivo Black', Impact, sans-serif;
+      font-size: 14px;
+      padding: 8px 12px;
+      cursor: pointer;
+      opacity: 0.2;
+      display: none;
+    }
+
+    #show-dock-btn:hover {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="obs-wrapper">
+    <div id="obs-canvas">
+
+      <!-- Subtle button to bring back controls when hidden for OBS / Lightstream -->
+      <button type="button" id="show-dock-btn">SHOW CONTROLS</button>
+
+      <!-- LIVE SCOREBUG OVERLAY -->
+      <div id="scorebug-container">
+        <div class="bug-network-badge">MBC</div>
+
+        <div id="bug-away-box" class="bug-team-box" style="background-color: #006778;">
+          <span id="poss-away" class="bug-possession-dot"></span>
+          <span id="bug-away-code">JAX</span>
+        </div>
+        <div id="bug-away-score" class="bug-score-box">35</div>
+
+        <div id="bug-home-box" class="bug-team-box" style="background-color: #5A1414;">
+          <span id="poss-home" class="bug-possession-dot"></span>
+          <span id="bug-home-code">WAS</span>
+        </div>
+        <div id="bug-home-score" class="bug-score-box">14</div>
+
+        <div id="bug-quarter-box" class="bug-info-box">1ST</div>
+        <div id="bug-clock-box" class="bug-info-box">15:00</div>
+        <div id="bug-down-box" class="bug-down-box">1ST &amp; 10</div>
+      </div>
+
+      <!-- SCROLLING TICKER OVERLAY -->
+      <div id="ticker-bar">
+        <div class="ticker-brand">MBC NETWORK</div>
+        <div class="ticker-track">
+          <div id="ticker-text">
+            FINAL: JAX 35 - WAS 14 &nbsp;&bull;&nbsp; JACKSONVILLE MOVES TO 1-0 &nbsp;&bull;&nbsp; WEEK 1 ACTION: MIN AT CIN &bull; BUF AT PHI &bull; BAL AT SAN &bull; PIT AT CHI &bull; NYG AT N.E &bull; DEN AT TAMP &bull; CLE AT SEA &nbsp;&bull;&nbsp; 16 TEAMS &bull; 1 LEAGUE &bull; 1 TEAM WILL WIN IT ALL
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER MATCHUP INTRO / SCORE CARD OVERLAY -->
+      <div id="matchup-card-overlay">
+        <div class="mc-top-bar">
+          <span>MBC NETWORK BROADCAST</span>
+          <span id="mc-status-label">1ST</span>
+        </div>
+        <div class="mc-teams-row">
+          <div id="mc-away-panel" class="mc-team-panel" style="background-color: #006778; color: #ffffff;">
+            <div id="mc-away-code" class="mc-team-code">JAX</div>
+            <div id="mc-away-score" class="mc-team-score">35</div>
+          </div>
+          <div class="mc-center-vs">AT</div>
+          <div id="mc-home-panel" class="mc-team-panel" style="background-color: #5A1414; color: #ffffff;">
+            <div id="mc-home-code" class="mc-team-code">WAS</div>
+            <div id="mc-home-score" class="mc-team-score">14</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BREAKING NEWS / LOWER-THIRD OVERLAY -->
+      <div id="lower-third-overlay">
+        <div class="lt-top-strip">
+          <span>MBC NETWORK LIVE</span>
+          <span>2026 SEASON</span>
+        </div>
+        <div class="lt-main-body">
+          <div id="lt-headline-display">FINAL: JAX 35 - WAS 14</div>
+          <div id="lt-subtext-display">JACKSONVILLE MOVES TO 1-0 ON THE SEASON</div>
+        </div>
+      </div>
+
+      <!-- OPERATOR CONTROL PANEL -->
+      <div id="operator-dock">
+        <div class="dock-header">
+          <span>LIGHTSTREAM &amp; OBS CONTROLLER</span>
+          <button type="button" id="hide-dock-btn" class="dock-btn" style="padding: 6px 10px; font-size: 13px;">HIDE CONTROLS</button>
+        </div>
+
+        <div id="copy-toast">COPIED TO CLIPBOARD!</div>
+
+        <!-- LIGHTSTREAM STUDIO STANDALONE BROWSER SOURCE LINKS -->
+        <div class="copy-box">
+          <div style="font-size: 13px;">LIGHTSTREAM STUDIO BROWSER SOURCE URLS (HOSTED FILE + QUERY):</div>
+
+          <div class="copy-row">
+            <span style="font-size: 13px; min-width: 122px;">SCOREBOARD ONLY:</span>
+            <input id="url-scoreboard" class="copy-url-input" type="text" readonly />
+            <button type="button" data-copy-target="url-scoreboard" class="dock-btn copy-url-btn" style="padding: 7px 10px; font-size: 12px;">COPY</button>
+          </div>
+
+          <div class="copy-row">
+            <span style="font-size: 13px; min-width: 122px;">TICKER ONLY:</span>
+            <input id="url-ticker" class="copy-url-input" type="text" readonly />
+            <button type="button" data-copy-target="url-ticker" class="dock-btn copy-url-btn" style="padding: 7px 10px; font-size: 12px;">COPY</button>
+          </div>
+
+          <div class="copy-row">
+            <span style="font-size: 13px; min-width: 122px;">MATCHUP CARD:</span>
+            <input id="url-matchup" class="copy-url-input" type="text" readonly />
+            <button type="button" data-copy-target="url-matchup" class="dock-btn copy-url-btn" style="padding: 7px 10px; font-size: 12px;">COPY</button>
+          </div>
+
+          <div class="copy-row">
+            <span style="font-size: 13px; min-width: 122px;">LOWER THIRD:</span>
+            <input id="url-lowerthird" class="copy-url-input" type="text" readonly />
+            <button type="button" data-copy-target="url-lowerthird" class="dock-btn copy-url-btn" style="padding: 7px 10px; font-size: 12px;">COPY</button>
+          </div>
+
+          <div class="dock-row" style="margin-top: 2px;">
+            <button type="button" id="btn-copy-embed-html" class="dock-btn" style="padding: 8px 10px; font-size: 12px;">COPY FULL GOOGLE SITES EMBED CODE</button>
+            <button type="button" id="btn-download-html" class="dock-btn secondary" style="padding: 8px 10px; font-size: 12px;">DOWNLOAD .HTML FILE</button>
+          </div>
+
+          <!-- Selectable fallback box in case sandboxed iframes block clipboard access -->
+          <textarea
+            id="google-sites-embed-box"
+            readonly
+            aria-label="Google Sites Embed Code"
+            style="
+              display: none;
+              width: 100%;
+              height: 110px;
+              background-color: #111111;
+              color: #ffffff;
+              border: 2px solid #ffffff;
+              font-family: monospace;
+              font-size: 11px;
+              padding: 8px;
+              resize: vertical;
+            "
+          ></textarea>
+        </div>
+
+        <!-- TEAMS & SCORES -->
+        <div class="dock-row">
+          <div class="dock-field">
+            <label for="sel-away">AWAY TEAM</label>
+            <select id="sel-away" class="dock-select"></select>
+          </div>
+          <div class="dock-field">
+            <label for="sel-home">HOME TEAM</label>
+            <select id="sel-home" class="dock-select"></select>
+          </div>
+        </div>
+
+        <div class="dock-row">
+          <div class="dock-field">
+            <label for="inp-away-score">AWAY SCORE</label>
+            <div style="display: flex; gap: 6px;">
+              <input id="inp-away-score" class="dock-input" type="number" value="35" min="0" max="199" />
+              <button type="button" id="btn-away-td" class="dock-btn">+6</button>
+              <button type="button" id="btn-away-fg" class="dock-btn">+3</button>
+              <button type="button" id="btn-away-xp" class="dock-btn">+1</button>
+            </div>
+          </div>
+          <div class="dock-field">
+            <label for="inp-home-score">HOME SCORE</label>
+            <div style="display: flex; gap: 6px;">
+              <input id="inp-home-score" class="dock-input" type="number" value="14" min="0" max="199" />
+              <button type="button" id="btn-home-td" class="dock-btn">+6</button>
+              <button type="button" id="btn-home-fg" class="dock-btn">+3</button>
+              <button type="button" id="btn-home-xp" class="dock-btn">+1</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUARTER, LIVE GAME CLOCK & DOWN/DISTANCE -->
+        <div class="dock-row-3">
+          <div class="dock-field">
+            <label for="inp-quarter">QTR / STATUS</label>
+            <input id="inp-quarter" class="dock-input" type="text" value="1ST" />
+          </div>
+          <div class="dock-field">
+            <label for="inp-clock">GAME CLOCK (MM:SS)</label>
+            <input id="inp-clock" class="dock-input" type="text" value="15:00" />
+          </div>
+          <div class="dock-field">
+            <label for="inp-down">DOWN &amp; DIST</label>
+            <input id="inp-down" class="dock-input" type="text" value="1ST & 10" />
+          </div>
+        </div>
+
+        <!-- LIVE CLOCK TRANSPORT CONTROLS -->
+        <div class="dock-row-4">
+          <button type="button" id="btn-clock-toggle" class="dock-btn">START CLOCK</button>
+          <button type="button" id="btn-clock-reset" class="dock-btn secondary">RESET 15:00</button>
+          <button type="button" id="btn-clock-minus10" class="dock-btn secondary">-10 SEC</button>
+          <button type="button" id="btn-clock-plus10" class="dock-btn secondary">+10 SEC</button>
+        </div>
+
+        <div class="dock-row-3">
+          <button type="button" id="btn-poss-away" class="dock-btn secondary">POSS: AWAY</button>
+          <button type="button" id="btn-poss-home" class="dock-btn secondary">POSS: HOME</button>
+          <button type="button" id="btn-poss-none" class="dock-btn secondary">POSS: NONE</button>
+        </div>
+
+        <div class="dock-field">
+          <label for="inp-ticker">SCROLLING TICKER TEXT</label>
+          <input
+            id="inp-ticker"
+            class="dock-input"
+            type="text"
+            value="FINAL: JAX 35 - WAS 14  •  JACKSONVILLE MOVES TO 1-0  •  WEEK 1 ACTION: MIN AT CIN • BUF AT PHI • BAL AT SAN • PIT AT CHI • NYG AT N.E • DEN AT TAMP • CLE AT SEA  •  16 TEAMS • 1 LEAGUE • 1 TEAM WILL WIN IT ALL"
+          />
+        </div>
+
+        <div class="dock-row-3">
+          <button type="button" id="btn-toggle-pos" class="dock-btn secondary">BUG: BOTTOM / TOP</button>
+          <button type="button" id="btn-toggle-ticker" class="dock-btn secondary">TOGGLE TICKER</button>
+          <button type="button" id="btn-toggle-bug" class="dock-btn secondary">TOGGLE SCOREBUG</button>
+        </div>
+
+        <div class="dock-row">
+          <button type="button" id="btn-toggle-matchup" class="dock-btn">TOGGLE MATCHUP CARD</button>
+          <button type="button" id="btn-toggle-lt" class="dock-btn">TOGGLE LOWER THIRD</button>
+        </div>
+
+        <div class="dock-row">
+          <div class="dock-field">
+            <label for="inp-lt-head">LOWER-THIRD HEADLINE</label>
+            <input id="inp-lt-head" class="dock-input" type="text" value="FINAL: JAX 35 - WAS 14" />
+          </div>
+          <div class="dock-field">
+            <label for="inp-lt-sub">LOWER-THIRD SUBTEXT</label>
+            <input id="inp-lt-sub" class="dock-input" type="text" value="JACKSONVILLE MOVES TO 1-0 ON THE SEASON" />
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SYNC_KEY = 'mbc_network_obs_live_state_v1';
+      const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('mbc_network_obs_sync') : null;
+
+      // Exact 16 MBC Network Teams & Colors
+      const TEAMS = {
+        JAX:  { color: '#006778', text: '#ffffff' },
+        BUF:  { color: '#00338D', text: '#ffffff' },
+        'N.E': { color: '#0B162A', text: '#ffffff' },
+        CLE:  { color: '#311D00', text: '#ffffff' },
+        DEN:  { color: '#FB4F14', text: '#ffffff' },
+        BAL:  { color: '#241773', text: '#ffffff' },
+        CIN:  { color: '#FB4F14', text: '#ffffff' },
+        PIT:  { color: '#FFB612', text: '#000000' },
+        SAN:  { color: '#AA0000', text: '#ffffff' },
+        SEA:  { color: '#002244', text: '#ffffff' },
+        TAMP: { color: '#D50A0A', text: '#ffffff' },
+        WAS:  { color: '#5A1414', text: '#ffffff' },
+        PHI:  { color: '#004C54', text: '#ffffff' },
+        NYG:  { color: '#0B2265', text: '#ffffff' },
+        MIN:  { color: '#4F2683', text: '#ffffff' },
+        CHI:  { color: '#0B162A', text: '#ffffff' },
+      };
+
+      const obsCanvas = document.getElementById('obs-canvas');
+      const scorebug = document.getElementById('scorebug-container');
+      const tickerBar = document.getElementById('ticker-bar');
+      const tickerText = document.getElementById('ticker-text');
+      const matchupCard = document.getElementById('matchup-card-overlay');
+      const lowerThird = document.getElementById('lower-third-overlay');
+
+      const awayBox = document.getElementById('bug-away-box');
+      const homeBox = document.getElementById('bug-home-box');
+      const awayCodeEl = document.getElementById('bug-away-code');
+      const homeCodeEl = document.getElementById('bug-home-code');
+      const awayScoreEl = document.getElementById('bug-away-score');
+      const homeScoreEl = document.getElementById('bug-home-score');
+      const quarterEl = document.getElementById('bug-quarter-box');
+      const clockEl = document.getElementById('bug-clock-box');
+      const downEl = document.getElementById('bug-down-box');
+      const possAway = document.getElementById('poss-away');
+      const possHome = document.getElementById('poss-home');
+
+      const mcAwayPanel = document.getElementById('mc-away-panel');
+      const mcHomePanel = document.getElementById('mc-home-panel');
+      const mcAwayCode = document.getElementById('mc-away-code');
+      const mcHomeCode = document.getElementById('mc-home-code');
+      const mcAwayScore = document.getElementById('mc-away-score');
+      const mcHomeScore = document.getElementById('mc-home-score');
+      const mcStatusLabel = document.getElementById('mc-status-label');
+
+      const ltHeadlineDisplay = document.getElementById('lt-headline-display');
+      const ltSubtextDisplay = document.getElementById('lt-subtext-display');
+
+      const selAway = document.getElementById('sel-away');
+      const selHome = document.getElementById('sel-home');
+      const inpAwayScore = document.getElementById('inp-away-score');
+      const inpHomeScore = document.getElementById('inp-home-score');
+      const inpQuarter = document.getElementById('inp-quarter');
+      const inpClock = document.getElementById('inp-clock');
+      const inpDown = document.getElementById('inp-down');
+      const inpTicker = document.getElementById('inp-ticker');
+      const inpLtHead = document.getElementById('inp-lt-head');
+      const inpLtSub = document.getElementById('inp-lt-sub');
+
+      const btnClockToggle = document.getElementById('btn-clock-toggle');
+      const dock = document.getElementById('operator-dock');
+      const hideDockBtn = document.getElementById('hide-dock-btn');
+      const showDockBtn = document.getElementById('show-dock-btn');
+      const copyToast = document.getElementById('copy-toast');
+
+      const params = new URLSearchParams(window.location.search);
+      const viewMode = (params.get('view') || 'all').toLowerCase();
+      const isObsClean = params.get('obs') === '1';
+
+      // Clean hosted path for Lightstream Studio Browser Sources
+      const rawHref = window.location.href.replace(/^blob:/, '').split('?')[0];
+      const baseUrl = rawHref.endsWith('.html') ? rawHref : `${rawHref.replace(/\/$/, '')}/obs-scorebug.html`;
+
+      const urlScoreboardEl = document.getElementById('url-scoreboard');
+      const urlTickerEl = document.getElementById('url-ticker');
+      const urlMatchupEl = document.getElementById('url-matchup');
+      const urlLowerThirdEl = document.getElementById('url-lowerthird');
+      if (urlScoreboardEl) urlScoreboardEl.value = `${baseUrl}?view=scoreboard&obs=1`;
+      if (urlTickerEl) urlTickerEl.value = `${baseUrl}?view=ticker&obs=1`;
+      if (urlMatchupEl) urlMatchupEl.value = `${baseUrl}?view=matchup&obs=1`;
+      if (urlLowerThirdEl) urlLowerThirdEl.value = `${baseUrl}?view=lowerthird&obs=1`;
+
+      document.querySelectorAll('.copy-url-btn').forEach((btn) => {
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-copy-target');
+          const inputEl = document.getElementById(targetId);
+          if (!inputEl) return;
+          inputEl.select();
+          inputEl.setSelectionRange(0, 99999);
+          try {
+            document.execCommand('copy');
+            if (copyToast) {
+              copyToast.textContent = 'COPIED URL TO CLIPBOARD!';
+              copyToast.style.display = 'block';
+              setTimeout(() => {
+                if (copyToast) copyToast.style.display = 'none';
+              }, 2200);
+            }
+          } catch (e) {}
+        });
+      });
+
+      // 1-Click Copy Full HTML Embed Code (for Google Sites Insert -> Embed -> Embed Code)
+      const btnCopyEmbedHtml = document.getElementById('btn-copy-embed-html');
+      const embedBoxEl = document.getElementById('google-sites-embed-box');
+
+      function writeToClipboard(text, successMsg) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(() => {
+            if (copyToast) {
+              copyToast.textContent = successMsg;
+              copyToast.style.display = 'block';
+              setTimeout(() => {
+                if (copyToast) copyToast.style.display = 'none';
+              }, 2500);
+            }
+          }).catch(() => {
+            fallbackCopyText(text, successMsg);
+          });
+        } else {
+          fallbackCopyText(text, successMsg);
+        }
+      }
+
+      function fallbackCopyText(text, successMsg) {
+        const tempArea = document.createElement('textarea');
+        tempArea.value = text;
+        tempArea.style.position = 'fixed';
+        tempArea.style.left = '-9999px';
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        tempArea.setSelectionRange(0, 999999);
+        let copied = false;
+        try {
+          copied = Boolean(document.execCommand('copy'));
+        } catch (e) {
+          copied = false;
+        }
+        document.body.removeChild(tempArea);
+
+        if (embedBoxEl) {
+          embedBoxEl.value = text;
+          embedBoxEl.style.display = 'block';
+          embedBoxEl.focus();
+          embedBoxEl.select();
+        }
+
+        if (copyToast) {
+          copyToast.textContent = copied
+            ? successMsg
+            : 'CLIPBOARD BLOCKED BY BROWSER — CODE SHOWN BELOW TO COPY (CTRL+C / CMD+C)';
+          copyToast.style.display = 'block';
+          setTimeout(() => {
+            if (copyToast) copyToast.style.display = 'none';
+          }, 3500);
+        }
+      }
+
+      if (btnCopyEmbedHtml) {
+        btnCopyEmbedHtml.addEventListener('click', () => {
+          const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          if (embedBoxEl) {
+            embedBoxEl.value = fullHtml;
+            embedBoxEl.style.display = 'block';
+          }
+          writeToClipboard(fullHtml, 'COPIED FULL HTML CODE FOR GOOGLE SITES!');
+        });
+      }
+
+      // 1-Click Download Standalone .HTML File (for Netlify Drop / Tiiny.host / OBS)
+      const btnDownloadHtml = document.getElementById('btn-download-html');
+      if (btnDownloadHtml) {
+        btnDownloadHtml.addEventListener('click', () => {
+          const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([fullHtml], { type: 'text/html' });
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = 'obs-scorebug.html';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(link.href);
+        });
+      }
+
+      // Populate team dropdowns
+      if (selAway && selHome) {
+        Object.keys(TEAMS).forEach((code) => {
+          const optA = document.createElement('option');
+          optA.value = code;
+          optA.textContent = code;
+          if (code === 'JAX') optA.selected = true;
+          selAway.appendChild(optA);
+
+          const optH = document.createElement('option');
+          optH.value = code;
+          optH.textContent = code;
+          if (code === 'WAS') optH.selected = true;
+          selHome.appendChild(optH);
+        });
+      }
+
+      // Live Countdown Game Clock Engine
+      let clockSeconds = 15 * 60;
+      let clockRunning = false;
+      let clockInterval = null;
+
+      function parseClockToSeconds(str) {
+        const parts = String(str || '').trim().split(':');
+        if (parts.length === 2) {
+          const m = Math.max(0, parseInt(parts[0], 10) || 0);
+          const s = Math.max(0, Math.min(59, parseInt(parts[1], 10) || 0));
+          return m * 60 + s;
+        }
+        return Math.max(0, parseInt(str, 10) || 0);
+      }
+
+      function formatSecondsToClock(totalSec) {
+        const clamped = Math.max(0, totalSec);
+        const mins = Math.floor(clamped / 60);
+        const secs = clamped % 60;
+        return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+      }
+
+      function setClockRunning(running) {
+        clockRunning = running;
+        if (clockInterval) {
+          clearInterval(clockInterval);
+          clockInterval = null;
+        }
+        if (clockRunning) {
+          if (btnClockToggle) {
+            btnClockToggle.textContent = 'PAUSE CLOCK';
+            btnClockToggle.classList.add('active-live');
+          }
+          clockInterval = setInterval(() => {
+            if (clockSeconds > 0) {
+              clockSeconds -= 1;
+              if (inpClock) inpClock.value = formatSecondsToClock(clockSeconds);
+              updateOverlay(true);
+            } else {
+              setClockRunning(false);
+            }
+          }, 1000);
+        } else if (btnClockToggle) {
+          btnClockToggle.textContent = 'START CLOCK';
+          btnClockToggle.classList.remove('active-live');
+        }
+      }
+
+      function getLiveStateObject() {
+        return {
+          away: selAway ? selAway.value : 'JAX',
+          home: selHome ? selHome.value : 'WAS',
+          awayScore: inpAwayScore ? inpAwayScore.value || '0' : '35',
+          homeScore: inpHomeScore ? inpHomeScore.value || '0' : '14',
+          quarter: inpQuarter ? (inpQuarter.value || '1ST').toUpperCase() : '1ST',
+          clock: inpClock ? inpClock.value || '15:00' : '15:00',
+          down: inpDown ? (inpDown.value || '').toUpperCase() : '1ST & 10',
+          ticker: inpTicker ? (inpTicker.value || '').toUpperCase() : '',
+          ltHead: inpLtHead ? (inpLtHead.value || '').toUpperCase() : '',
+          ltSub: inpLtSub ? (inpLtSub.value || '').toUpperCase() : '',
+          poss: possAway && possAway.classList.contains('active')
+            ? 'away'
+            : possHome && possHome.classList.contains('active')
+            ? 'home'
+            : 'none',
+          bugTop: scorebug ? scorebug.classList.contains('pos-top') : false,
+          showBug: scorebug ? scorebug.style.display !== 'none' : true,
+          showTicker: tickerBar ? tickerBar.style.display !== 'none' : true,
+          showMatchup: matchupCard ? matchupCard.style.display === 'flex' : false,
+          showLt: lowerThird ? lowerThird.style.display === 'flex' : false,
+        };
+      }
+
+      function applyStateObject(state) {
+        if (!state || typeof state !== 'object') return;
+        const awayInfo = TEAMS[state.away] || { color: '#006778', text: '#ffffff' };
+        const homeInfo = TEAMS[state.home] || { color: '#5A1414', text: '#ffffff' };
+
+        if (selAway && selAway.value !== state.away) selAway.value = state.away;
+        if (selHome && selHome.value !== state.home) selHome.value = state.home;
+        if (inpAwayScore && inpAwayScore.value !== String(state.awayScore)) inpAwayScore.value = state.awayScore;
+        if (inpHomeScore && inpHomeScore.value !== String(state.homeScore)) inpHomeScore.value = state.homeScore;
+        if (inpQuarter && inpQuarter.value !== state.quarter) inpQuarter.value = state.quarter;
+        if (inpClock && inpClock.value !== state.clock) {
+          inpClock.value = state.clock;
+          clockSeconds = parseClockToSeconds(state.clock);
+        }
+        if (inpDown && inpDown.value !== state.down) inpDown.value = state.down;
+        if (inpTicker && inpTicker.value !== state.ticker) inpTicker.value = state.ticker;
+        if (inpLtHead && inpLtHead.value !== state.ltHead) inpLtHead.value = state.ltHead;
+        if (inpLtSub && inpLtSub.value !== state.ltSub) inpLtSub.value = state.ltSub;
+
+        if (awayCodeEl) awayCodeEl.textContent = state.away;
+        if (awayBox) {
+          awayBox.style.backgroundColor = awayInfo.color;
+          awayBox.style.color = awayInfo.text;
+        }
+
+        if (homeCodeEl) homeCodeEl.textContent = state.home;
+        if (homeBox) {
+          homeBox.style.backgroundColor = homeInfo.color;
+          homeBox.style.color = homeInfo.text;
+        }
+
+        if (awayScoreEl) awayScoreEl.textContent = state.awayScore;
+        if (homeScoreEl) homeScoreEl.textContent = state.homeScore;
+        if (quarterEl) quarterEl.textContent = state.quarter;
+        if (clockEl) clockEl.textContent = state.clock;
+        if (downEl) downEl.textContent = state.down;
+        if (tickerText) tickerText.textContent = state.ticker;
+
+        if (possAway) possAway.classList.toggle('active', state.poss === 'away');
+        if (possHome) possHome.classList.toggle('active', state.poss === 'home');
+
+        if (mcAwayPanel) {
+          mcAwayPanel.style.backgroundColor = awayInfo.color;
+          mcAwayPanel.style.color = awayInfo.text;
+        }
+        if (mcAwayCode) mcAwayCode.textContent = state.away;
+        if (mcAwayScore) mcAwayScore.textContent = state.awayScore;
+
+        if (mcHomePanel) {
+          mcHomePanel.style.backgroundColor = homeInfo.color;
+          mcHomePanel.style.color = homeInfo.text;
+        }
+        if (mcHomeCode) mcHomeCode.textContent = state.home;
+        if (mcHomeScore) mcHomeScore.textContent = state.homeScore;
+        if (mcStatusLabel) mcStatusLabel.textContent = state.quarter;
+
+        if (ltHeadlineDisplay) ltHeadlineDisplay.textContent = state.ltHead;
+        if (ltSubtextDisplay) ltSubtextDisplay.textContent = state.ltSub;
+
+        if (scorebug) scorebug.classList.toggle('pos-top', Boolean(state.bugTop));
+
+        if (viewMode === 'scoreboard') {
+          if (scorebug) scorebug.style.display = 'flex';
+          if (tickerBar) tickerBar.style.display = 'none';
+          if (matchupCard) matchupCard.style.display = 'none';
+          if (lowerThird) lowerThird.style.display = 'none';
+        } else if (viewMode === 'ticker') {
+          if (scorebug) scorebug.style.display = 'none';
+          if (tickerBar) tickerBar.style.display = 'flex';
+          if (matchupCard) matchupCard.style.display = 'none';
+          if (lowerThird) lowerThird.style.display = 'none';
+        } else if (viewMode === 'matchup') {
+          if (scorebug) scorebug.style.display = 'none';
+          if (tickerBar) tickerBar.style.display = 'none';
+          if (matchupCard) matchupCard.style.display = 'flex';
+          if (lowerThird) lowerThird.style.display = 'none';
+        } else if (viewMode === 'lowerthird') {
+          if (scorebug) scorebug.style.display = 'none';
+          if (tickerBar) tickerBar.style.display = 'none';
+          if (matchupCard) matchupCard.style.display = 'none';
+          if (lowerThird) lowerThird.style.display = 'flex';
+        } else {
+          if (scorebug) scorebug.style.display = state.showBug ? 'flex' : 'none';
+          if (tickerBar) tickerBar.style.display = state.showTicker ? 'flex' : 'none';
+          if (matchupCard) matchupCard.style.display = state.showMatchup ? 'flex' : 'none';
+          if (lowerThird) lowerThird.style.display = state.showLt ? 'flex' : 'none';
+        }
+      }
+
+      function updateOverlay(shouldBroadcast = true) {
+        const state = getLiveStateObject();
+        applyStateObject(state);
+        if (shouldBroadcast) {
+          try {
+            localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+          } catch (e) {}
+          if (channel) {
+            channel.postMessage(state);
+          }
+        }
+      }
+
+      if (channel) {
+        channel.onmessage = (event) => {
+          if (event && event.data) {
+            applyStateObject(event.data);
+          }
+        };
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === SYNC_KEY && event.newValue) {
+          try {
+            applyStateObject(JSON.parse(event.newValue));
+          } catch (e) {}
+        }
+      });
+
+      function scaleCanvas() {
+        if (!obsCanvas) return;
+        const scale = Math.max(0.05, Math.min(window.innerWidth / 1920, window.innerHeight / 1080));
+        obsCanvas.style.transform = `scale(${scale})`;
+      }
+
+      function bindEvent(el, eventName, handler) {
+        if (el) el.addEventListener(eventName, handler);
+      }
+
+      [selAway, selHome, inpAwayScore, inpHomeScore, inpQuarter, inpDown, inpTicker, inpLtHead, inpLtSub].forEach((el) => {
+        bindEvent(el, 'input', () => updateOverlay(true));
+        bindEvent(el, 'change', () => updateOverlay(true));
+      });
+
+      bindEvent(inpClock, 'input', () => {
+        clockSeconds = parseClockToSeconds(inpClock.value);
+        updateOverlay(true);
+      });
+
+      bindEvent(btnClockToggle, 'click', () => {
+        setClockRunning(!clockRunning);
+      });
+
+      bindEvent(document.getElementById('btn-clock-reset'), 'click', () => {
+        setClockRunning(false);
+        clockSeconds = 15 * 60;
+        if (inpClock) inpClock.value = '15:00';
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-clock-minus10'), 'click', () => {
+        clockSeconds = Math.max(0, clockSeconds - 10);
+        if (inpClock) inpClock.value = formatSecondsToClock(clockSeconds);
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-clock-plus10'), 'click', () => {
+        clockSeconds += 10;
+        if (inpClock) inpClock.value = formatSecondsToClock(clockSeconds);
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-away-td'), 'click', () => {
+        if (inpAwayScore) inpAwayScore.value = (parseInt(inpAwayScore.value, 10) || 0) + 6;
+        updateOverlay(true);
+      });
+      bindEvent(document.getElementById('btn-away-fg'), 'click', () => {
+        if (inpAwayScore) inpAwayScore.value = (parseInt(inpAwayScore.value, 10) || 0) + 3;
+        updateOverlay(true);
+      });
+      bindEvent(document.getElementById('btn-away-xp'), 'click', () => {
+        if (inpAwayScore) inpAwayScore.value = (parseInt(inpAwayScore.value, 10) || 0) + 1;
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-home-td'), 'click', () => {
+        if (inpHomeScore) inpHomeScore.value = (parseInt(inpHomeScore.value, 10) || 0) + 6;
+        updateOverlay(true);
+      });
+      bindEvent(document.getElementById('btn-home-fg'), 'click', () => {
+        if (inpHomeScore) inpHomeScore.value = (parseInt(inpHomeScore.value, 10) || 0) + 3;
+        updateOverlay(true);
+      });
+      bindEvent(document.getElementById('btn-home-xp'), 'click', () => {
+        if (inpHomeScore) inpHomeScore.value = (parseInt(inpHomeScore.value, 10) || 0) + 1;
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-poss-away'), 'click', () => {
+        if (possAway) possAway.classList.add('active');
+        if (possHome) possHome.classList.remove('active');
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-poss-home'), 'click', () => {
+        if (possHome) possHome.classList.add('active');
+        if (possAway) possAway.classList.remove('active');
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-poss-none'), 'click', () => {
+        if (possAway) possAway.classList.remove('active');
+        if (possHome) possHome.classList.remove('active');
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-toggle-pos'), 'click', () => {
+        if (scorebug) scorebug.classList.toggle('pos-top');
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-toggle-ticker'), 'click', () => {
+        if (tickerBar) tickerBar.style.display = tickerBar.style.display === 'none' ? 'flex' : 'none';
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-toggle-bug'), 'click', () => {
+        if (scorebug) scorebug.style.display = scorebug.style.display === 'none' ? 'flex' : 'none';
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-toggle-matchup'), 'click', () => {
+        if (matchupCard) matchupCard.style.display = matchupCard.style.display === 'flex' ? 'none' : 'flex';
+        updateOverlay(true);
+      });
+
+      bindEvent(document.getElementById('btn-toggle-lt'), 'click', () => {
+        if (lowerThird) lowerThird.style.display = lowerThird.style.display === 'flex' ? 'none' : 'flex';
+        updateOverlay(true);
+      });
+
+      bindEvent(hideDockBtn, 'click', () => {
+        if (dock) dock.style.display = 'none';
+        if (showDockBtn) showDockBtn.style.display = 'block';
+      });
+
+      bindEvent(showDockBtn, 'click', () => {
+        if (dock) dock.style.display = 'flex';
+        if (showDockBtn) showDockBtn.style.display = 'none';
+      });
+
+      if (isObsClean) {
+        if (dock) dock.style.display = 'none';
+        if (showDockBtn) showDockBtn.style.display = viewMode === 'all' ? 'block' : 'none';
+      }
+
+      try {
+        const saved = localStorage.getItem(SYNC_KEY);
+        if (saved) {
+          applyStateObject(JSON.parse(saved));
+        } else {
+          updateOverlay(false);
+        }
+      } catch (e) {
+        updateOverlay(false);
+      }
+
+      window.addEventListener('resize', scaleCanvas);
+      scaleCanvas();
+    })();
+  </script>
+</body>
+</html>
